@@ -1,14 +1,50 @@
-# jenkins-orchestrator
+# LangGraph MCP Tool Calling
 
-Jenkins Orchestrator can be used to setup jenkins in master-agent mode where the master is a docker container and a JNPL agent as agents.
+A small Python reference project showing both sides of MCP:
 
-The agent can be scaled up to add more Nodes in the jenkins cluster.
+- `mcp_server.py` exposes deterministic tools with FastMCP over stdio.
+- `agent.py` uses `MultiServerMCPClient` to discover those tools and mounts them into a LangGraph ReAct loop.
 
-#How to use
+## Setup
 
-1. First you need to install docker and docker compose.
-2. Then use docker-compose up to start jenkins.
-3. You need to add Node in jenkins UI and it ll generate a token.
-4. That tocken you have add in secrete in docker-compose file.
-5. Then use docker-compose restart to restart the containers.
-6.Now jenkins will show agent connected.
+```bash
+cd langgraph-mcp-tool-calling
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+```
+
+The agent uses the NVIDIA-hosted `openai/gpt-oss-20b` model from the [NVIDIA Build catalog](https://build.nvidia.com/openai/gpt-oss-20b) through NVIDIA's OpenAI-compatible API. Set `NVIDIA_API_KEY` before running the model-backed example:
+
+```bash
+export NVIDIA_API_KEY='...'
+python -m mcp_langgraph_demo.agent 'What is the weather in Seattle?'
+```
+
+The API base URL is fixed to `https://integrate.api.nvidia.com/v1`; the key is read only from the environment and is never printed or passed on the command line.
+
+The agent may call `get_weather` or `add_numbers` through MCP, then return the final answer. The server can also be started directly:
+
+```bash
+python -m mcp_langgraph_demo.mcp_server
+```
+
+## Flow
+
+```text
+user question
+    -> LangGraph agent node
+    -> MCP-discovered tool call
+    -> ToolNode executes the MCP tool
+    -> LangGraph agent node
+    -> final response
+```
+
+The example intentionally avoids arbitrary expression evaluation, shell execution, filesystem access, and secret logging. Add authentication, authorization, timeouts, and audit logging before exposing an MCP server beyond a local trusted process.
+
+## Tests
+
+```bash
+pytest
+ruff check .
+```
