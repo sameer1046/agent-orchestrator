@@ -1,0 +1,10 @@
+services:
+  agentops-api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      ENVIRONMENT: development
+      DATA_DIR: data
+    volumes:
+      - ./data:/app/data

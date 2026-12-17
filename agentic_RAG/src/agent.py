@@ -10,13 +10,17 @@ from pathlib import Path
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.tools import tool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
+from retrieval import KnowledgeBase
+
 NVIDIA_API_BASE = "https://integrate.api.nvidia.com/v1"
 NVIDIA_MODEL = "openai/gpt-oss-20b"
+DEFAULT_KNOWLEDGE_DIR = Path(__file__).resolve().parents[1] / "doc"
 
 
 def create_model() -> ChatOpenAI:
@@ -30,6 +34,22 @@ def create_model() -> ChatOpenAI:
         model=NVIDIA_MODEL,
         temperature=0,
     )
+
+
+def create_retrieval_tool(knowledge_base: KnowledgeBase):
+    """Create the bounded retrieval tool available to the LangGraph agent."""
+
+    @tool
+    def search_knowledge(query: str) -> str:
+        """Search local knowledge and return citation-ready source excerpts."""
+        documents = knowledge_base.search(query, limit=4)
+        if not documents:
+            return "No matching knowledge was found."
+        return "\n\n".join(
+            f"[Source: {document.source}]\n{document.content}" for document in documents
+        )
+
+    return search_knowledge
 
 
 def build_graph(model: BaseChatModel, tools: list[Any]):
@@ -49,8 +69,13 @@ def build_graph(model: BaseChatModel, tools: list[Any]):
     return graph.compile()
 
 
-async def run_agent(question: str, model: BaseChatModel, server_path: str | Path):
-    """Connect to the MCP server, run one question, and return the message state."""
+async def run_agent(
+    question: str,
+    model: BaseChatModel,
+    server_path: str | Path,
+    knowledge_dir: str | Path = DEFAULT_KNOWLEDGE_DIR,
+):
+    """Connect to MCP, load local knowledge, and run one agentic RAG question."""
     client = MultiServerMCPClient(
         {
             "demo": {
@@ -61,6 +86,8 @@ async def run_agent(question: str, model: BaseChatModel, server_path: str | Path
         }
     )
     tools = await client.get_tools()
+    knowledge_base = KnowledgeBase.from_directory(knowledge_dir)
+    tools.append(create_retrieval_tool(knowledge_base))
     graph = build_graph(model, tools)
     return await graph.ainvoke({"messages": [("user", question)]})
 

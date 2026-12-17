@@ -1,5 +1,5 @@
-from mcp_langgraph_demo.agent import create_model
-from mcp_langgraph_demo.mcp_server import add_numbers, get_weather
+from agent import create_model
+from mcp_server import add_numbers, get_weather
 
 
 def test_create_model_uses_nvidia_openai_compatible_endpoint(monkeypatch):

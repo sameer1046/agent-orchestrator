@@ -1,5 +1,5 @@
 [project]
-name = "langgraph-mcp-tool-calling"
+name = "agentic_RAG"
 version = "0.1.0"
 description = "A minimal LangGraph agent that discovers and calls tools exposed by an MCP server."
 requires-python = ">=3.11"
@@ -20,15 +20,16 @@ dev = [
 ]
 
 [project.scripts]
-mcp-demo-server = "mcp_langgraph_demo.mcp_server:main"
-mcp-demo-agent = "mcp_langgraph_demo.agent:main"
+mcp-demo-server = "mcp_server:main"
+mcp-demo-agent = "agent:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["agent", "mcp_server", "retrieval"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
